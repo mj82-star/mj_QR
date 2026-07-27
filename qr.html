@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>심플 QR 코드 생성기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <style>
+        @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .toast-animate {
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 min-h-screen text-slate-100 flex flex-col justify-between items-center p-4 sm:p-6">
+
+    <header class="w-full max-w-lg text-center my-6">
+        <div class="inline-flex items-center justify-center p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl mb-3 shadow-inner">
+            <i class="fa-solid fa-qrcode text-3xl text-indigo-400"></i>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-indigo-200 to-indigo-400 bg-clip-text text-transparent">
+            심플 QR 코드 생성기
+        </h1>
+        <p class="text-sm text-slate-400 mt-2">클릭 한 번으로 언제 어디서나 깔끔한 QR 코드를 생성하세요.</p>
+    </header>
+
+    <main class="w-full max-w-lg bg-slate-800/80 backdrop-blur-xl border border-slate-700/60 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+        
+        <!-- Input Section -->
+        <div class="space-y-2">
+            <label for="qrInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                내용 입력 (URL 또는 텍스트)
+            </label>
+            <div class="relative flex items-center">
+                <input 
+                    type="text" 
+                    id="qrInput" 
+                    placeholder="https://example.com 또는 텍스트 입력" 
+                    value="https://github.com"
+                    class="w-full bg-slate-900/90 border border-slate-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/40 rounded-xl px-4 py-3.5 pr-20 text-slate-100 placeholder-slate-500 text-sm outline-none transition-all"
+                    onkeydown="if(event.key==='Enter') generateQR()"
+                >
+                <button 
+                    onclick="pasteFromClipboard()" 
+                    title="붙여넣기"
+                    class="absolute right-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-medium border border-slate-700 transition"
+                >
+                    <i class="fa-regular fa-paste mr-1"></i>붙여넣기
+                </button>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="setPreset('https://naver.com')" class="text-xs bg-slate-700/50 hover:bg-indigo-600/30 hover:border-indigo-500/50 text-slate-300 border border-slate-700 rounded-full px-3 py-1.5 transition">
+                🌐 네이버
+            </button>
+            <button onclick="setPreset('https://youtube.com')" class="text-xs bg-slate-700/50 hover:bg-indigo-600/30 hover:border-indigo-500/50 text-slate-300 border border-slate-700 rounded-full px-3 py-1.5 transition">
+                ▶️ 유튜브
+            </button>
+            <button onclick="setPreset('WIFI:S:MyWifi;T:WPA;P:password123;;')" class="text-xs bg-slate-700/50 hover:bg-indigo-600/30 hover:border-indigo-500/50 text-slate-300 border border-slate-700 rounded-full px-3 py-1.5 transition">
+                📶 와이파이
+            </button>
+            <button onclick="setPreset('https://maps.google.com')" class="text-xs bg-slate-700/50 hover:bg-indigo-600/30 hover:border-indigo-500/50 text-slate-300 border border-slate-700 rounded-full px-3 py-1.5 transition">
+                📍 지도
+            </button>
+        </div>
+
+        <button 
+            onclick="generateQR()" 
+            class="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold py-3.5 px-4 rounded-xl shadow-lg shadow-indigo-500/25 active:scale-[0.99] transition transform flex items-center justify-center space-x-2 cursor-pointer"
+        >
+            <i class="fa-solid fa-bolt"></i>
+            <span>원클릭 QR 코드 생성</span>
+        </button>
+
+        <!-- Display Area -->
+        <div class="flex flex-col items-center justify-center p-6 bg-slate-900/60 rounded-2xl border border-slate-800 space-y-4">
+            <div id="qrContainer" class="p-4 bg-white rounded-2xl shadow-xl border border-slate-200 transition-all duration-300 hover:scale-105">
+                <canvas id="qrCanvas"></canvas>
+            </div>
+            <p id="qrInfoText" class="text-xs text-slate-400 truncate max-w-xs text-center"></p>
+
+            <!-- Action Buttons for Output -->
+            <div class="grid grid-cols-2 gap-3 w-full pt-2">
+                <button 
+                    onclick="downloadQR('png')" 
+                    class="flex items-center justify-center space-x-2 py-2.5 px-4 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-xl font-medium text-sm transition"
+                >
+                    <i class="fa-solid fa-download"></i>
+                    <span>PNG 다운로드</span>
+                </button>
+                <button 
+                    onclick="copyQRImage()" 
+                    class="flex items-center justify-center space-x-2 py-2.5 px-4 bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600/50 rounded-xl font-medium text-sm transition"
+                >
+                    <i class="fa-regular fa-copy"></i>
+                    <span>이미지 복사</span>
+                </button>
+            </div>
+        </div>
+
+        <details class="group border border-slate-700/50 rounded-xl bg-slate-900/40 overflow-hidden">
+            <summary class="flex justify-between items-center px-4 py-3 text-xs font-semibold text-slate-400 cursor-pointer select-none hover:text-slate-200 transition">
+                <span><i class="fa-solid fa-sliders mr-2"></i>세부 설정 (색상 및 크기)</span>
+                <i class="fa-solid fa-chevron-down group-open:rotate-180 transition-transform"></i>
+            </summary>
+            <div class="p-4 border-t border-slate-700/50 grid grid-cols-2 gap-4 text-xs">
+                <div>
+                    <label class="block text-slate-400 mb-1">QR 색상</label>
+                    <input type="color" id="fgColor" value="#000000" onchange="generateQR()" class="w-full h-8 rounded border border-slate-700 bg-transparent cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">배경 색상</label>
+                    <input type="color" id="bgColor" value="#ffffff" onchange="generateQR()" class="w-full h-8 rounded border border-slate-700 bg-transparent cursor-pointer">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-slate-400 mb-1">해상도 크기: <span id="sizeValue">240px</span></label>
+                    <input type="range" id="qrSize" min="150" max="400" step="10" value="240" oninput="document.getElementById('sizeValue').innerText=this.value+'px'; generateQR();" class="w-full accent-indigo-500">
+                </div>
+            </div>
+        </details>
+    </main>
+
+    <footer class="mt-8 text-center text-xs text-slate-500 space-y-1">
+        <p>© 2026 심플 QR 생성기 · 안전하게 브라우저에서 직접 작동합니다.</p>
+    </footer>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white border border-slate-700 px-5 py-2.5 rounded-full shadow-2xl text-xs font-medium opacity-0 translate-y-4 pointer-events-none toast-animate flex items-center space-x-2">
+        <i id="toastIcon" class="fa-solid fa-check text-green-400"></i>
+        <span id="toastMsg">메시지</span>
+    </div>
+
+    <script>
+        let qr = null;
+
+        window.onload = function() {
+            // Initialize QR instance
+            generateQR();
+        };
+
+        // Main QR Generation Function
+        function generateQR() {
+            const inputVal = document.getElementById('qrInput').value.trim();
+            const fgColor = document.getElementById('fgColor').value;
+            const bgColor = document.getElementById('bgColor').value;
+            const size = parseInt(document.getElementById('qrSize').value);
+
+            if (!inputVal) {
+                showToast("내용을 입력해 주세요.", "fa-triangle-exclamation", "text-amber-400");
+                return;
+            }
+
+            const canvas = document.getElementById('qrCanvas');
+
+            try {
+                qr = new QRious({
+                    element: canvas,
+                    value: inputVal,
+                    size: size,
+                    foreground: fgColor,
+                    background: bgColor,
+                    level: 'H' // High error correction level
+                });
+
+                document.getElementById('qrInfoText').innerText = inputVal;
+            } catch (err) {
+                console.error(err);
+                showToast("QR 코드 생성 실패", "fa-circle-xmark", "text-red-400");
+            }
+        }
+
+        function setPreset(val) {
+            document.getElementById('qrInput').value = val;
+            generateQR();
+            showToast("프리셋이 적용되었습니다.", "fa-check", "text-green-400");
+        }
+
+        async function pasteFromClipboard() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    document.getElementById('qrInput').value = text;
+                    generateQR();
+                    showToast("클립보드 내용이 붙여넣어졌습니다.", "fa-check", "text-green-400");
+                }
+            } catch (err) {
+                showToast("클립보드 접근 권한이 필요합니다.", "fa-triangle-exclamation", "text-amber-400");
+            }
+        }
+
+        function downloadQR(format) {
+            const canvas = document.getElementById('qrCanvas');
+            if (!canvas) return;
+
+            const link = document.createElement('a');
+            link.download = `QRCode_${Date.now()}.${format}`;
+            link.href = canvas.toDataURL(`image/${format}`);
+            link.click();
+
+            showToast("QR 코드가 다운로드 되었습니다!", "fa-circle-down", "text-indigo-400");
+        }
+
+        function copyQRImage() {
+            const canvas = document.getElementById('qrCanvas');
+            
+            canvas.toBlob(async (blob) => {
+                if (!blob) {
+                    showToast("이미지 생성 오류", "fa-circle-xmark", "text-red-400");
+                    return;
+                }
+
+                try {
+                    // Try standard Clipboard API
+                    const item = new ClipboardItem({ 'image/png': blob });
+                    await navigator.clipboard.write([item]);
+                    showToast("QR 이미지 클립보드 복사 완료!", "fa-check", "text-green-400");
+                } catch (err) {
+                    // Fallback copy strategy
+                    const img = document.createElement('img');
+                    img.src = canvas.toDataURL();
+                    const div = document.createElement('div');
+                    div.contentEditable = true;
+                    div.appendChild(img);
+                    document.body.appendChild(div);
+                    
+                    const range = document.createRange();
+                    range.selectNodeContents(div);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    
+                    document.execCommand('copy');
+                    document.body.removeChild(div);
+                    showToast("QR 이미지가 복사되었습니다.", "fa-check", "text-green-400");
+                }
+            }, 'image/png');
+        }
+
+        // Custom Toast Function
+        function showToast(msg, iconClass = "fa-check", iconColor = "text-green-400") {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.innerText = msg;
+            toastIcon.className = `fa-solid ${iconClass} ${iconColor}`;
+
+            toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
